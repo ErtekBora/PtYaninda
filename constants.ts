@@ -32,7 +32,7 @@ export const MOCK_USERS: User[] = [
   {
     id: '1',
     name: 'Sarah Yönetici',
-    email: 'sarah@zenith.com',
+    email: 'sarah@ptyaninda.com',
     password: 'password123',
     role: UserRole.ADMIN,
     avatarUrl: 'https://ui-avatars.com/api/?name=Sarah+Y&background=0D8ABC&color=fff',
@@ -43,7 +43,7 @@ export const MOCK_USERS: User[] = [
   {
     id: '2',
     name: 'Michael (PT)',
-    email: 'michael@zenith.com',
+    email: 'michael@ptyaninda.com',
     password: 'password123',
     role: UserRole.EXPERT,
     avatarUrl: 'https://ui-avatars.com/api/?name=Michael+PT&background=random',
@@ -62,7 +62,7 @@ export const MOCK_USERS: User[] = [
   {
     id: '3',
     name: 'Elena (Diyet)',
-    email: 'elena@zenith.com',
+    email: 'elena@ptyaninda.com',
     password: 'password123',
     role: UserRole.EXPERT,
     avatarUrl: 'https://ui-avatars.com/api/?name=Elena+D&background=random',

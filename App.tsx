@@ -6,15 +6,15 @@ import MemberDashboard from './pages/MemberDashboard';
 import ProfileSettings from './pages/ProfileSettings';
 import ChatPage from './pages/ChatPage';
 import { User, UserRole, ExpertiseType, Session, SiteConfig } from './types';
-import { Activity, Users, Shield, Dumbbell, ArrowRight, Check, ArrowLeft, Database, Star, Zap, Mail, LogIn, CloudCheck, X, Briefcase, Lock } from 'lucide-react';
-import { dataService } from './services/dataService';
+import { Activity, Users, Shield, Dumbbell, ArrowRight, Check, ArrowLeft, Database, Star, Zap, Mail, LogIn, CloudCheck, X, Briefcase, Lock, Calendar, Sparkles } from 'lucide-react';
+import { MOCK_USERS, MOCK_SESSIONS } from './constants';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState<string>('dashboard');
   const [authView, setAuthView] = useState<'landing' | 'register' | 'login' | 'login_demo'>('landing');
   const [isSyncing, setIsSyncing] = useState(false);
-  const [siteConfig, setSiteConfig] = useState<SiteConfig>({ siteName: 'Zenith' });
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>({ siteName: 'PtYaninda' });
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
       return (localStorage.getItem('theme') as 'light' | 'dark') || 'light';
   });
@@ -25,23 +25,17 @@ const App: React.FC = () => {
   useEffect(() => {
     const initData = async () => {
         try {
-            const loadedUsers = await dataService.initialize();
-            const loadedSessions = await dataService.initializeSessions();
-            const config = await dataService.getSiteConfig();
+            // TODO: Replace with your own service calls
+            const loadedUsers = [...MOCK_USERS];
+            const loadedSessions = [...MOCK_SESSIONS];
+            const config = { siteName: 'PtYaninda' };
             
             setUsers(loadedUsers);
             setSessions(loadedSessions);
             setSiteConfig(config);
 
-            const savedUserId = dataService.getSavedSessionId();
-            if (savedUserId) {
-                const user = loadedUsers.find(u => u.id === savedUserId);
-                if (user && user.status === 'active') {
-                    setCurrentUser(user);
-                } else {
-                    dataService.clearSession();
-                }
-            }
+            // Clear any saved session to always show entrance page on load
+            localStorage.removeItem('ptyaninda_active_session_id');
         } catch (error) {
             console.error("Failed to initialize app data", error);
         }
@@ -71,7 +65,8 @@ const App: React.FC = () => {
 
   const handleUpdateSiteConfig = async (updates: Partial<SiteConfig>) => {
     setIsSyncing(true);
-    const updated = await dataService.updateSiteConfig(updates);
+    // TODO: Replace with your own service call
+    const updated = { ...siteConfig, ...updates };
     setSiteConfig(updated);
     setTimeout(() => setIsSyncing(false), 1500);
   };
@@ -94,7 +89,7 @@ const App: React.FC = () => {
       return;
     }
 
-    dataService.saveSession(user.id);
+    localStorage.setItem('ptyaninda_active_session_id', user.id);
     setCurrentUser(user);
     setCurrentView('dashboard');
   };
@@ -109,14 +104,14 @@ const App: React.FC = () => {
     }
 
     if (targetUser) {
-        dataService.saveSession(targetUser.id);
+        localStorage.setItem('ptyaninda_active_session_id', targetUser.id);
         setCurrentUser(targetUser);
         setCurrentView('dashboard');
     }
   };
 
   const handleLogout = () => {
-      dataService.clearSession();
+      localStorage.removeItem('ptyaninda_active_session_id');
       setCurrentUser(null);
       setAuthView('landing');
       setCurrentView('dashboard');
@@ -124,9 +119,10 @@ const App: React.FC = () => {
 
   const handleRegister = async (newUser: User) => {
     setIsSyncing(true);
-    const updatedUserList = await dataService.addUser(newUser);
+    // TODO: Replace with your own service call
+    const updatedUserList = [...users, newUser];
     setUsers(updatedUserList);
-    dataService.saveSession(newUser.id);
+    localStorage.setItem('ptyaninda_active_session_id', newUser.id);
     setCurrentUser(newUser);
     setCurrentView('dashboard');
     setTimeout(() => setIsSyncing(false), 1500);
@@ -148,7 +144,8 @@ const App: React.FC = () => {
 
     if (currentView === 'settings') return <ProfileSettings user={freshUser || currentUser} onUpdateProfile={async (id, updates) => {
         setIsSyncing(true);
-        const updated = await dataService.updateUser(id, updates);
+        // TODO: Replace with your own service call
+        const updated = users.map(u => u.id === id ? { ...u, ...updates } : u);
         setUsers(updated);
         setCurrentUser(prev => prev ? ({ ...prev, ...updates }) : null);
         setTimeout(() => setIsSyncing(false), 1500);
@@ -163,88 +160,123 @@ const App: React.FC = () => {
         const availableExperts = users.filter(u => u.role === UserRole.EXPERT && !blockedIds.includes(u.id));
         return <MemberDashboard currentUser={freshUser || currentUser} experts={availableExperts} onBookSession={async (s) => { 
             setIsSyncing(true);
-            setSessions(await dataService.addSession(s)); 
+            // TODO: Replace with your own service call
+            setSessions([...sessions, s]); 
             setTimeout(() => setIsSyncing(false), 1500);
         }} onBlockExpert={async (id) => {
             setIsSyncing(true);
+            // TODO: Replace with your own service call
             const currentBlocked = freshUser?.blockedUserIds || [];
-            const updated = await dataService.updateUser(currentUser.id, { blockedUserIds: [...currentBlocked, id] });
+            const updated = users.map(u => u.id === currentUser.id ? { ...u, blockedUserIds: [...currentBlocked, id] } : u);
             setUsers(updated);
             setTimeout(() => setIsSyncing(false), 1500);
         }} />;
     }
 
-    switch (currentUser.role) {
-      case UserRole.ADMIN: return <AdminDashboard 
-          users={users} 
-          siteConfig={siteConfig}
-          onApproveUser={async id => { 
-            setIsSyncing(true);
-            setUsers(await dataService.updateUser(id, {isApproved: true})); 
-            setTimeout(() => setIsSyncing(false), 1500);
-          }} 
-          onDeleteUser={async id => { 
-            setIsSyncing(true);
-            setUsers(await dataService.deleteUser(id)); 
-            setTimeout(() => setIsSyncing(false), 1500);
-          }} 
-          onToggleStatus={async id => {
-            setIsSyncing(true);
-            const u = users.find(x => x.id === id);
-            if (u) setUsers(await dataService.updateUser(id, { status: u.status === 'active' ? 'suspended' : 'active' }));
-            setTimeout(() => setIsSyncing(false), 1500);
-          }} 
-          onUpdateUser={async (id, up) => { 
-            setIsSyncing(true);
-            setUsers(await dataService.updateUser(id, up)); 
-            setTimeout(() => setIsSyncing(false), 1500);
-          }} 
-          onCreateUser={async u => { 
-            setIsSyncing(true);
-            setUsers(await dataService.addUser(u)); 
-            setTimeout(() => setIsSyncing(false), 1500);
-          }} 
-          onUpdateSiteConfig={handleUpdateSiteConfig} 
-      />;
-      
-      case UserRole.EXPERT: return <CoachDashboard currentUser={freshUser || currentUser} sessions={sessions} onUpdateSessionStatus={async (id, st) => { 
-          setIsSyncing(true);
-          setSessions(await dataService.updateSession(id, {status: st})); 
-          setTimeout(() => setIsSyncing(false), 1500);
-      }} onUpdateCoachProfile={async (id, updates) => {
-          setIsSyncing(true);
-          const updated = await dataService.updateUser(id, updates);
-          setUsers(updated);
-          setCurrentUser(prev => prev ? ({ ...prev, ...updates }) : null);
-          setTimeout(() => setIsSyncing(false), 1500);
-      }} />;
-      
-      case UserRole.CLIENT: return <MemberDashboard currentUser={freshUser || currentUser} experts={users.filter(u => u.role === UserRole.EXPERT)} onBookSession={async (s) => { 
-          setIsSyncing(true);
-          setSessions(await dataService.addSession(s)); 
-          setTimeout(() => setIsSyncing(false), 1500);
-      }} />;
-      default: return null;
+    if (currentView === 'dashboard') {
+        switch (currentUser.role) {
+          case UserRole.ADMIN: 
+              return <AdminDashboard 
+                  users={users} 
+                  siteConfig={siteConfig}
+                  onApproveUser={async id => { 
+                    setIsSyncing(true);
+                    // TODO: Replace with your own service call
+                    setUsers(users.map(u => u.id === id ? { ...u, isApproved: true } : u)); 
+                    setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onDeleteUser={async id => { 
+                    setIsSyncing(true);
+                    // TODO: Replace with your own service call
+                    setUsers(users.filter(u => u.id !== id)); 
+                    setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onToggleStatus={async id => {
+                    setIsSyncing(true);
+                    // TODO: Replace with your own service call
+                    const u = users.find(x => x.id === id);
+                    if (u) setUsers(users.map(user => user.id === id ? { ...user, status: user.status === 'active' ? 'suspended' : 'active' } : user));
+                    setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onUpdateUser={async (id, up) => { 
+                    setIsSyncing(true);
+                    // TODO: Replace with your own service call
+                    setUsers(users.map(u => u.id === id ? { ...u, ...up } : u)); 
+                    setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onCreateUser={async u => { 
+                    setIsSyncing(true);
+                    // TODO: Replace with your own service call
+                    setUsers([...users, u]); 
+                    setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onUpdateSiteConfig={handleUpdateSiteConfig} 
+              />;
+          
+          case UserRole.EXPERT: 
+              return <CoachDashboard 
+                  currentUser={freshUser || currentUser} 
+                  sessions={sessions} 
+                  onUpdateSessionStatus={async (id, st) => { 
+                      setIsSyncing(true);
+                      // TODO: Replace with your own service call
+                      setSessions(sessions.map(s => s.id === id ? { ...s, status: st } : s)); 
+                      setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+                  onUpdateCoachProfile={async (id, updates) => {
+                      setIsSyncing(true);
+                      // TODO: Replace with your own service call
+                      const updated = users.map(u => u.id === id ? { ...u, ...updates } : u);
+                      setUsers(updated);
+                      setCurrentUser(prev => prev ? ({ ...prev, ...updates }) : null);
+                      setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+              />;
+          
+          case UserRole.CLIENT: 
+              return <MemberDashboard 
+                  currentUser={freshUser || currentUser} 
+                  experts={users.filter(u => u.role === UserRole.EXPERT)} 
+                  onBookSession={async (s) => { 
+                      setIsSyncing(true);
+                      // TODO: Replace with your own service call
+                      setSessions([...sessions, s]); 
+                      setTimeout(() => setIsSyncing(false), 1500);
+                  }} 
+              />;
+          
+          default: 
+              return null;
+        }
     }
+
+    return null;
   };
 
   return (
-    <div className="relative">
-      <Layout 
-        currentUser={currentUser} 
-        onLogout={handleLogout} 
-        currentView={currentView} 
-        onChangeView={setCurrentView}
-        currentTheme={theme}
-        toggleTheme={toggleTheme}
-      >
-        {renderContent()}
-      </Layout>
+    <div className="relative min-h-screen bg-slate-950 overflow-hidden">
+      {/* Glassmorphism Background Gradient Blobs - pointer-events-none ensures no click blocking */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-600/20 rounded-full blur-[120px] pointer-events-none" />
+      
+      {/* Main App Container - contains all interactive content */}
+      <div className="relative z-10">
+        <Layout 
+          currentUser={currentUser} 
+          onLogout={handleLogout} 
+          currentView={currentView} 
+          onChangeView={setCurrentView}
+        >
+          {renderContent()}
+        </Layout>
+      </div>
+
+      {/* Cloud Sync Indicator - Fixed Bottom Right */}
       {currentUser && (
-          <div className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 backdrop-blur border border-white/10 shadow-lg text-[10px] font-bold uppercase transition-all duration-500 ${isSyncing ? 'text-indigo-400 border-indigo-500/30' : 'text-slate-500 opacity-60'}`}>
-              <CloudCheck className={`w-3.5 h-3.5 ${isSyncing ? 'animate-pulse' : ''}`} />
-              {isSyncing ? 'Kaydediliyor...' : 'Bulutla Senkronize'}
-          </div>
+        <div className={`fixed bottom-4 right-4 z-[100] pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-xl border shadow-lg text-[10px] font-bold uppercase tracking-wider transition-all duration-500 ${isSyncing ? 'text-indigo-400 border-indigo-500/30 shadow-indigo-500/20' : 'text-slate-500 border-white/5 opacity-60'}`}>
+          <CloudCheck className={`w-3.5 h-3.5 ${isSyncing ? 'animate-pulse' : ''}`} />
+          <span>{isSyncing ? 'Kaydediliyor...' : 'Senkronize'}</span>
+        </div>
       )}
     </div>
   );
@@ -262,7 +294,7 @@ const AuthLayout: React.FC<{ children: React.ReactNode, title: string, subtitle?
                     <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                     <span className="text-sm font-medium">Geri</span>
                 </button>
-                <div className="flex items-center gap-2 font-bold text-2xl text-white"><Activity className="w-8 h-8 text-indigo-500" /><span>Zenith</span></div>
+                <div className="flex items-center gap-2 font-bold text-2xl text-white"><Activity className="w-8 h-8 text-indigo-500" /><span>PtYaninda</span></div>
             </div>
             <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
                 <h2 className="text-3xl font-black text-white tracking-tight mb-2">{title}</h2>
@@ -325,7 +357,7 @@ const RegisterPage: React.FC<{ onRegister: (u: User) => void, onBack: () => void
     };
 
     return (
-        <AuthLayout title="Kaydol" subtitle="Zenith topluluğuna katılarak gelişmeye başlayın." onBack={onBack}>
+        <AuthLayout title="Kaydol" subtitle="PtYaninda topluluğuna katılarak gelişmeye başlayın." onBack={onBack}>
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <button type="button" onClick={() => setRole(UserRole.CLIENT)} className={`py-3 rounded-2xl border text-xs font-bold uppercase transition-all ${role === UserRole.CLIENT ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white/5 border-white/10 text-slate-400'}`}>Müşteri</button>
@@ -356,10 +388,42 @@ const DemoLoginPage: React.FC<{ onLogin: (role: UserRole, user?: User) => void, 
                     {r} Görünümü
                 </button>
             ))}
-            <div className="pt-4 flex justify-center"><button onClick={() => dataService.resetDatabase()} className="text-[10px] font-black text-slate-600 uppercase tracking-widest hover:text-red-400 transition-colors">Veritabanını Sıfırla</button></div>
+            <div className="pt-4 flex justify-center"><button onClick={() => { localStorage.removeItem('ptyaninda_active_session_id'); window.location.reload(); }} className="text-[10px] font-black text-slate-600 uppercase tracking-widest hover:text-red-400 transition-colors">Veritabanını Sıfırla</button></div>
         </div>
     </AuthLayout>
 );
+
+const HeaderSlider: React.FC = () => {
+    const [currentIndex, setCurrentIndex] = React.useState(0);
+    
+    const features = [
+        { text: 'Yapay Zeka Destekli Analiz', icon: Zap },
+        { text: 'Alanında Uzman Eğitmenler', icon: Activity },
+        { text: '7/24 Online Randevu', icon: Calendar },
+        { text: 'Kişiselleştirilmiş Programlar', icon: Check },
+        { text: 'İlk Üyeliğe Özel %20 İndirim', icon: Sparkles },
+    ];
+    
+    React.useEffect(() => {
+        const interval = setInterval(() => {
+            setCurrentIndex((prev) => (prev + 1) % features.length);
+        }, 3000);
+        return () => clearInterval(interval);
+    }, []);
+    
+    const CurrentIcon = features[currentIndex].icon;
+    
+    return (
+        <div className="hidden md:flex flex-1 justify-center max-w-md mx-auto">
+            <div className="flex items-center gap-2 px-6 py-2 bg-slate-900/60 backdrop-blur-md border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.2)] rounded-full transition-all duration-500">
+                <CurrentIcon className="w-4 h-4 text-indigo-400 animate-pulse" />
+                <span className="text-sm text-slate-100 font-semibold tracking-wide transition-all duration-500">
+                    {features[currentIndex].text}
+                </span>
+            </div>
+        </div>
+    );
+};
 
 const LandingPage: React.FC<{ onNavigate: (view: 'register' | 'login' | 'login_demo') => void, siteConfig: SiteConfig }> = ({ onNavigate, siteConfig }) => {
     // Increased quality parameters for Unsplash fallback (w=3840 for 4K, q=100 for max quality)
@@ -378,7 +442,8 @@ const LandingPage: React.FC<{ onNavigate: (view: 'register' | 'login' | 'login_d
           ></div>
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-black/10"></div>
           <nav className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex justify-between items-center">
-            <div className="flex items-center gap-2 font-bold text-3xl text-white tracking-tighter"><Activity className="w-8 h-8 text-indigo-500" /><span>Zenith</span></div>
+            <div className="flex items-center gap-2 font-bold text-3xl text-white tracking-tighter"><Activity className="w-8 h-8 text-indigo-500" /><span>PtYaninda</span></div>
+            <HeaderSlider />
             <div className="flex gap-4 items-center">
                <button onClick={() => onNavigate('login')} className="text-sm font-semibold text-gray-300 hover:text-white transition-colors tracking-wide">GİRİŞ YAP</button>
                <button onClick={() => onNavigate('register')} className="px-6 py-2.5 text-sm font-bold bg-white text-black hover:bg-gray-200 rounded-full transition-all">KAYIT OL</button>

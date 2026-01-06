@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User as UserIcon, Sparkles } from 'lucide-react';
-import { chatWithAICoach } from '../services/geminiService';
 import { ChatMessage } from '../types';
+import { chatWithAICoach } from '../services/mockAIService';
 
 const AICoachChat: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -39,23 +39,24 @@ const AICoachChat: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Convert current messages to history format
-      const history = messages.map(m => ({
-        role: m.sender === 'user' ? 'user' : 'model',
-        parts: [{ text: m.text }]
-      }));
-
-      const responseText = await chatWithAICoach(userMsg.text, history);
+      const response = await chatWithAICoach(userMsg.text);
 
       const aiMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'ai',
-        text: responseText,
-        timestamp: new Date()
+        text: response.text,
+        timestamp: response.timestamp
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch (err) {
-      console.error(err);
+      console.error('AI Chat Error:', err);
+      const errorMsg: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'ai',
+        text: 'Üzgünüm, bir hata oluştu. Lütfen tekrar deneyin.',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMsg]);
     } finally {
       setIsLoading(false);
     }
@@ -66,7 +67,7 @@ const AICoachChat: React.FC = () => {
       <div className="bg-indigo-600 p-4 flex items-center justify-between text-white">
         <div className="flex items-center gap-2">
           <Sparkles className="w-5 h-5" />
-          <h2 className="font-semibold">Zenith YZ Asistanı</h2>
+          <h2 className="font-semibold">PtYaninda YZ Asistanı</h2>
         </div>
         <span className="text-xs bg-indigo-500 px-2 py-1 rounded-full">Beta</span>
       </div>
